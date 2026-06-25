@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="popup.css" />
+  <title>Bench Converter</title>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <span class="brand-tick" aria-hidden="true"></span>
+      <span class="brand-name">BENCH<span class="brand-name-dim">CONVERTER</span></span>
+    </div>
+    <button id="detach" class="icon-btn" title="Pop out into a floating window" aria-label="Pop out">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6"/><path d="M20 4l-8 8"/></svg>
+    </button>
+  </header>
+
+  <form id="octoForm" class="octo-bar" autocomplete="off">
+    <span class="octo-tag">Octopart</span>
+    <input id="octoInput" class="octo-input" type="search" placeholder="search a part…" spellcheck="false" />
+    <button type="submit" id="octoGo" class="icon-btn" title="Search Octopart" aria-label="Search Octopart">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    </button>
+    <a id="octoHome" class="icon-btn" href="https://octopart.com" target="_blank" rel="noopener" title="Open Octopart" aria-label="Open Octopart">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6"/><path d="M20 4l-8 8"/></svg>
+    </a>
+  </form>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab is-active" data-tab="convert" role="tab">Conv</button>
+    <button class="tab" data-tab="currency" role="tab">Cur</button>
+    <button class="tab" data-tab="calc" role="tab">Calc</button>
+    <button class="tab" data-tab="codes" role="tab">Code</button>
+    <button class="tab" data-tab="tools" role="tab">Tools</button>
+  </nav>
+
+  <main>
+    <!-- ============ CONVERT ============ -->
+    <section class="panel is-active" data-panel="convert">
+      <div class="cat-row" id="catRow"></div>
+
+      <div class="pick-row">
+        <button id="pickBtn" class="pick-btn" title="Grab a value from the current web page">⊕ Pick from page</button>
+        <span id="pickNote" class="pick-note"></span>
+      </div>
+
+      <!-- generic numeric converter (hidden in AWG mode) -->
+      <div id="convGeneric">
+        <div class="io">
+          <div class="field">
+            <input type="text" id="convFrom" class="num-input" inputmode="decimal" value="1" autocomplete="off" spellcheck="false" />
+            <select id="convFromUnit" class="unit-select"></select>
+          </div>
+          <div class="swap-line">
+            <button id="convSwap" class="swap-btn" title="Swap units" aria-label="Swap units">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>
+            </button>
+          </div>
+          <div class="field readout-field">
+            <div id="convResult" class="readout">0</div>
+            <select id="convToUnit" class="unit-select"></select>
+          </div>
+        </div>
+        <div class="snap-strip" id="convSnap"></div>
+        <div class="quick" id="convQuick"></div>
+        <div class="source-strip" id="convSource"></div>
+      </div>
+
+      <!-- AWG wire-gauge converter -->
+      <div id="convAwg" class="awg-wrap" hidden>
+        <div class="field">
+          <input type="text" id="awgInput" class="num-input" inputmode="decimal" value="10" autocomplete="off" spellcheck="false" />
+          <select id="awgUnit" class="unit-select">
+            <option value="awg">AWG</option>
+            <option value="mm2">mm²</option>
+            <option value="mm">mm Ø</option>
+            <option value="mil">mil Ø</option>
+          </select>
+        </div>
+        <div class="awg-grid" id="awgGrid"></div>
+        <p class="caveat" id="awgCaveat"></p>
+      </div>
+    </section>
+
+    <!-- ============ CURRENCY ============ -->
+    <section class="panel" data-panel="currency">
+      <div class="io">
+        <div class="field">
+          <input type="text" id="curFrom" class="num-input" inputmode="decimal" value="1" autocomplete="off" spellcheck="false" />
+          <select id="curFromCcy" class="unit-select"></select>
+        </div>
+        <div class="swap-line">
+          <button id="curSwap" class="swap-btn" title="Swap currencies" aria-label="Swap currencies">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>
+          </button>
+        </div>
+        <div class="field readout-field">
+          <div id="curResult" class="readout">0</div>
+          <select id="curToCcy" class="unit-select"></select>
+        </div>
+      </div>
+      <div class="meta-line">
+        <span id="curRate" class="meta-rate">—</span>
+        <span id="curStamp" class="meta-stamp"></span>
+      </div>
+    </section>
+
+    <!-- ============ CALC ============ -->
+    <section class="panel" data-panel="calc">
+      <div class="seg" id="calcMode">
+        <button class="seg-btn is-active" data-mode="calc">Calc</button>
+        <button class="seg-btn" data-mode="prog">Prog</button>
+      </div>
+
+      <!-- expression calculator -->
+      <div id="calcStd">
+        <div class="calc-screen">
+          <input type="text" id="calcExpr" class="calc-expr" placeholder="2*(3.3/0.15)" autocomplete="off" spellcheck="false" />
+          <div id="calcResult" class="calc-result">0</div>
+        </div>
+        <div class="keys" id="calcKeys"></div>
+      </div>
+
+      <!-- programmer's converter -->
+      <div id="progPane" hidden>
+        <div class="prog-bases">
+          <label class="prog-row"><span class="prog-tag">HEX</span><input id="progHex" class="prog-input" autocomplete="off" spellcheck="false" /></label>
+          <label class="prog-row"><span class="prog-tag">DEC</span><input id="progDec" class="prog-input" autocomplete="off" spellcheck="false" /></label>
+          <label class="prog-row"><span class="prog-tag">BIN</span><input id="progBin" class="prog-input" autocomplete="off" spellcheck="false" /></label>
+          <label class="prog-row"><span class="prog-tag">OCT</span><input id="progOct" class="prog-input" autocomplete="off" spellcheck="false" /></label>
+        </div>
+        <div class="prog-ctl">
+          <div class="seg seg-sm" id="progWidth">
+            <button class="seg-btn is-active" data-w="8">8</button>
+            <button class="seg-btn" data-w="16">16</button>
+            <button class="seg-btn" data-w="32">32</button>
+            <button class="seg-btn" data-w="64">64</button>
+          </div>
+          <button id="progSign" class="mini-btn">unsigned</button>
+        </div>
+        <div class="prog-ops" id="progOps"></div>
+        <div class="prog-ascii" id="progAscii"></div>
+        <div class="bitgrid" id="bitGrid"></div>
+      </div>
+    </section>
+
+    <!-- ============ CODES ============ -->
+    <section class="panel scrolly" data-panel="codes">
+      <!-- capacitor -->
+      <div class="card">
+        <div class="card-title">Ceramic capacitor</div>
+        <div class="field">
+          <input type="text" id="capInput" class="num-input sm" placeholder="104  or  100nF" autocomplete="off" spellcheck="false" />
+          <select id="capUnit" class="unit-select">
+            <option value="pF">pF</option>
+            <option value="nF" selected>nF</option>
+            <option value="µF">µF</option>
+          </select>
+        </div>
+        <div class="code-readout" id="capCode">—</div>
+        <div class="code-cols" id="capCols"></div>
+        <div class="source-strip" id="capSource"></div>
+      </div>
+
+      <!-- resistor colour band -->
+      <div class="card">
+        <div class="card-title">Resistor — 4-band colour</div>
+        <div class="field">
+          <input type="text" id="resInput" class="num-input sm" value="1" autocomplete="off" spellcheck="false" />
+          <select id="resUnit" class="unit-select">
+            <option value="Ω">Ω</option>
+            <option value="kΩ" selected>kΩ</option>
+            <option value="MΩ">MΩ</option>
+          </select>
+        </div>
+        <svg id="resBands" class="resistor-svg" viewBox="0 0 220 64" aria-label="resistor bands"></svg>
+        <div class="code-readout sm" id="resReadout">—</div>
+        <div class="band-pickers" id="resPickers"></div>
+        <div class="source-strip" id="resSource"></div>
+      </div>
+
+      <!-- SMD resistor -->
+      <div class="card">
+        <div class="card-title">SMD resistor code</div>
+        <div class="field">
+          <input type="text" id="smdInput" class="num-input sm" placeholder="103  4R7  01C" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="code-readout sm" id="smdReadout">—</div>
+        <div class="source-strip" id="smdSource"></div>
+      </div>
+    </section>
+
+    <!-- ============ TOOLS ============ -->
+    <section class="panel scrolly" data-panel="tools">
+      <details class="tool" open>
+        <summary>Ohm's law / power</summary>
+        <div class="tool-body" id="toolOhm"></div>
+      </details>
+      <details class="tool">
+        <summary>LED series resistor</summary>
+        <div class="tool-body" id="toolLed"></div>
+      </details>
+      <details class="tool">
+        <summary>Voltage divider</summary>
+        <div class="tool-body" id="toolDiv"></div>
+      </details>
+      <details class="tool">
+        <summary>RC / LC</summary>
+        <div class="tool-body" id="toolRclc"></div>
+      </details>
+      <details class="tool">
+        <summary>Reactance</summary>
+        <div class="tool-body" id="toolReact"></div>
+      </details>
+      <details class="tool">
+        <summary>Trace width (IPC-2221)</summary>
+        <div class="tool-body" id="toolTrace"></div>
+      </details>
+      <details class="tool">
+        <summary>Microstrip / stripline Z₀</summary>
+        <div class="tool-body" id="toolZ0"></div>
+      </details>
+      <details class="tool">
+        <summary>Header / connector finder</summary>
+        <div class="tool-body" id="toolHeader"></div>
+      </details>
+      <details class="tool">
+        <summary>Distributor search</summary>
+        <div class="tool-body" id="toolDist"></div>
+      </details>
+      <details class="tool">
+        <summary>KiCad footprint / symbol finder</summary>
+        <div class="tool-body" id="toolFootprint"></div>
+      </details>
+      <details class="tool">
+        <summary>Resistor / capacitor combos</summary>
+        <div class="tool-body" id="toolCombo"></div>
+      </details>
+      <details class="tool">
+        <summary>Frequency · period · wavelength</summary>
+        <div class="tool-body" id="toolFreq"></div>
+      </details>
+      <details class="tool">
+        <summary>Battery life</summary>
+        <div class="tool-body" id="toolBatt"></div>
+      </details>
+      <details class="tool">
+        <summary>Epoch ⇄ datetime</summary>
+        <div class="tool-body" id="toolEpoch"></div>
+      </details>
+      <details class="tool">
+        <summary>Package sizes (actual)</summary>
+        <div class="tool-body" id="toolPkg"></div>
+      </details>
+    </section>
+  </main>
+
+  <!-- pure logic / data (load BEFORE popup.js; eseries before codes) -->
+  <script src="data/eseries.js"></script>
+  <script src="data/units.js"></script>
+  <script src="data/codes.js"></script>
+  <script src="data/sources.js"></script>
+  <script src="data/calc.js"></script>
+  <script src="data/parse.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
