@@ -122,6 +122,29 @@
       },
     },
     {
+      id: "digikey", label: "DigiKey",
+      url: (q) => `https://www.digikey.co.uk/en/products/result?keywords=${q}`,
+      deep: {
+        // DigiKey's keyword search is reliable and honours "value package"
+        // (e.g. "100nF 0402"), so the deep links stay keyword-based but pin the
+        // value + imperial case code the same way the other distributors do.
+        ceramic: ({ pf, pkgImp }) => {
+          const { num, unit } = capParts(pf);
+          const kw = enc(`${num}${unit} ${pkgImp}`);
+          return `https://www.digikey.co.uk/en/products/result?keywords=${kw}`;
+        },
+        resistor: ({ ohms, pkgImp }) => {
+          const kw = enc(`${ohmsRkm(ohms).toLowerCase()} ${pkgImp}`);
+          return `https://www.digikey.co.uk/en/products/result?keywords=${kw}`;
+        },
+        inductor: ({ h, pkgImp }) => {
+          const { num, unit } = indParts(h);
+          const kw = enc(`${num}${unit} ${pkgImp}`);
+          return `https://www.digikey.co.uk/en/products/result?keywords=${kw}`;
+        },
+      },
+    },
+    {
       id: "farnell", label: "Farnell",
       url: (q) => `https://uk.farnell.com/search?st=${q}`,
       deep: {
@@ -141,6 +164,14 @@
         },
       },
     },
+  ];
+
+  // Amazon regional storefronts — general retail search (modules, tools, kits).
+  // Keyword search endpoint (`/s?k=`) is stable across locales.
+  const AMAZON = [
+    { id: "amazon-uk", label: "Amazon UK", url: (q) => `https://www.amazon.co.uk/s?k=${q}` },
+    { id: "amazon-com", label: "Amazon US", url: (q) => `https://www.amazon.com/s?k=${q}` },
+    { id: "amazon-de", label: "Amazon DE", url: (q) => `https://www.amazon.de/s?k=${q}` },
   ];
 
   // CAD footprint / symbol / 3D-model libraries (KiCad-importable). Search by MPN.
@@ -188,6 +219,6 @@
   }
 
   Object.assign(BC, {
-    LOCALE, DISTRIBUTORS, FOOTPRINTS, PACKAGES, PACKAGES_THT, partQuery, headerQuery, distributorUrl,
+    LOCALE, DISTRIBUTORS, AMAZON, FOOTPRINTS, PACKAGES, PACKAGES_THT, partQuery, headerQuery, distributorUrl,
   });
 })(typeof self !== "undefined" ? self : globalThis);

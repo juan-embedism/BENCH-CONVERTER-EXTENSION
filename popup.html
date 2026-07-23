@@ -34,6 +34,7 @@
     <button class="tab" data-tab="calc" role="tab">Calc</button>
     <button class="tab" data-tab="codes" role="tab">Code</button>
     <button class="tab" data-tab="tools" role="tab">Tools</button>
+    <button class="tab" data-tab="shape" role="tab">Shape</button>
   </nav>
 
   <main>
@@ -231,6 +232,10 @@
         <div class="tool-body" id="toolDist"></div>
       </details>
       <details class="tool">
+        <summary>Amazon search</summary>
+        <div class="tool-body" id="toolAmazon"></div>
+      </details>
+      <details class="tool">
         <summary>KiCad footprint / symbol finder</summary>
         <div class="tool-body" id="toolFootprint"></div>
       </details>
@@ -255,6 +260,42 @@
         <div class="tool-body" id="toolPkg"></div>
       </details>
     </section>
+
+    <!-- ============ SHAPE ============ -->
+    <section class="panel scrolly" data-panel="shape">
+      <!-- shape type chips -->
+      <div class="cat-row" id="shapeTypeRow"></div>
+
+      <!-- per-type dimension inputs (built by JS) -->
+      <div class="shape-inputs" id="shapeInputs"></div>
+
+      <!-- view-mode toggle -->
+      <div class="seg seg-sm" id="shapeMode">
+        <button class="seg-btn is-active" data-mode="2d">2D</button>
+        <button class="seg-btn" data-mode="tech">Drawing</button>
+        <button class="seg-btn" data-mode="3d">3D</button>
+      </div>
+
+      <!-- to-scale canvas (scrolls when the true-size shape overflows) -->
+      <div class="shape-stage" id="shapeStage">
+        <div class="shape-scroll" id="shapeScroll">
+          <canvas id="shapeCanvas" class="shape-canvas" width="314" height="240"></canvas>
+        </div>
+        <div class="shape-scale" id="shapeScale"></div>
+      </div>
+
+      <div class="shape-actions">
+        <button id="shapeFit" class="mini-btn" type="button">⤢ Fit</button>
+        <button id="shapePng" class="mini-btn" type="button">⤓ Save PNG</button>
+        <button id="shapeCalib" class="mini-btn" type="button">⚖ Calibrate</button>
+        <span class="shape-note" id="shapeNote"></span>
+      </div>
+
+      <!-- calibration drawer (hidden until opened) -->
+      <div class="shape-calib" id="shapeCalibBox" hidden></div>
+
+      <p class="caveat" id="shapeCaveat"></p>
+    </section>
   </main>
 
   <!-- pure logic / data (load BEFORE popup.js; eseries before codes) -->
@@ -264,6 +305,7 @@
   <script src="data/sources.js"></script>
   <script src="data/calc.js"></script>
   <script src="data/parse.js"></script>
+  <script src="data/shapes.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

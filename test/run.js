@@ -9,6 +9,7 @@ require("../data/codes.js");
 require("../data/sources.js");
 require("../data/calc.js");
 require("../data/parse.js");
+require("../data/shapes.js");
 const BC = globalThis.BC;
 
 let pass = 0, fail = 0;
@@ -147,6 +148,7 @@ ok("Mouser 10nF -> 0.01 uF", ceramic("mouser", 1e4, "0402", "1005").includes("ca
 ok("Mouser 100nF -> 0.1 uF", ceramic("mouser", 1e5, "0402", "1005").includes("capacitance=0.1%20uF"), ceramic("mouser", 1e5, "0402", "1005"));
 ok("Farnell 1uF 0402", ceramic("farnell", 1e6, "0402", "1005") === "https://uk.farnell.com/c/passive-components/capacitors/ceramic-capacitors/smd-mlcc-multilayer-ceramic-capacitors?capacitance=1uf&capacitor-case-package=0402-1005-metric-", ceramic("farnell", 1e6, "0402", "1005"));
 ok("Farnell 1pF 0603", ceramic("farnell", 1, "0603", "1608") === "https://uk.farnell.com/c/passive-components/capacitors/ceramic-capacitors/smd-mlcc-multilayer-ceramic-capacitors?capacitance=1pf&capacitor-case-package=0603-1608-metric-", ceramic("farnell", 1, "0603", "1608"));
+ok("DigiKey 1nF 0402", ceramic("digikey", 1000, "0402", "1005") === "https://www.digikey.co.uk/en/products/result?keywords=1nF%200402", ceramic("digikey", 1000, "0402", "1005"));
 
 /* ---------- resistor deep distributor links ---------- */
 group("Resistor deep links");
@@ -158,6 +160,7 @@ ok("Mouser 100 Ohm 0603", resistor("mouser", 100, "0603", "1608") === "https://w
 ok("Mouser 10k 0805", resistor("mouser", 10000, "0805", "2012").includes("resistance=10%20kOhms"), resistor("mouser", 10000, "0805", "2012"));
 ok("Farnell 1ohm 0402", resistor("farnell", 1, "0402", "1005") === "https://uk.farnell.com/w/c/passive-components/resistors-fixed-value/chip-smd-resistors?resistance=1ohm&resistor-case-package=0402-1005-metric-", resistor("farnell", 1, "0402", "1005"));
 ok("Farnell 100ohm 0603", resistor("farnell", 100, "0603", "1608") === "https://uk.farnell.com/w/c/passive-components/resistors-fixed-value/chip-smd-resistors?resistance=100ohm&resistor-case-package=0603-1608-metric-", resistor("farnell", 100, "0603", "1608"));
+ok("DigiKey 4.7k 0603", resistor("digikey", 4700, "0603", "1608") === "https://www.digikey.co.uk/en/products/result?keywords=4.7k%200603", resistor("digikey", 4700, "0603", "1608"));
 
 /* ---------- inductor deep distributor links ---------- */
 group("Inductor deep links");
@@ -168,6 +171,7 @@ ok("Mouser 1nH 0402", inductor("mouser", 1e-9, "0402", "1005") === "https://www.
 ok("Mouser 1uH 0603", inductor("mouser", 1e-6, "0603", "1608") === "https://www.mouser.co.uk/c/passive-components/inductors-chokes-coils/power-inductors-smd/?inductance=1%20uH&package%20%2F%20case=0603%20%281608%20metric%29", inductor("mouser", 1e-6, "0603", "1608"));
 ok("Farnell 1nH 0402", inductor("farnell", 1e-9, "0402", "1005") === "https://uk.farnell.com/w/c/passive-components/inductors/inductors-chokes-coils?inductance=1nh&inductor-case-package=0402-1005-metric-", inductor("farnell", 1e-9, "0402", "1005"));
 ok("Farnell 100nH 0603", inductor("farnell", 1e-7, "0603", "1608") === "https://uk.farnell.com/w/c/passive-components/inductors/inductors-chokes-coils?inductance=100nh&inductor-case-package=0603-1608-metric-", inductor("farnell", 1e-7, "0603", "1608"));
+ok("DigiKey 1uH 0402", inductor("digikey", 1e-6, "0402", "1005") === "https://www.digikey.co.uk/en/products/result?keywords=1uH%200402", inductor("digikey", 1e-6, "0402", "1005"));
 
 /* ---------- parseQuantity ---------- */
 group("parseQuantity");
@@ -204,6 +208,53 @@ ok("0x41 = 'A'", BC.asciiInfo(0x41).printable && BC.asciiInfo(0x41).char === "A"
 ok("0x20 = space", BC.asciiInfo(0x20).printable && BC.asciiInfo(0x20).char === "space");
 ok("0x0A = LF", !BC.asciiInfo(0x0a).printable && BC.asciiInfo(0x0a).name === "LF");
 ok("0x7F = DEL", !BC.asciiInfo(0x7f).printable && BC.asciiInfo(0x7f).name === "DEL");
+
+/* ---------- shape geometry ---------- */
+group("Shape units");
+ok("1 in = 25.4 mm", close(BC.toMm(1, "in"), 25.4));
+ok("2 cm = 20 mm", close(BC.toMm(2, "cm"), 20));
+ok("100 mil = 2.54 mm", close(BC.toMm(100, "mil"), 2.54));
+
+group("Shape: rect");
+const rc = BC.shapeRect(45, 7, 0);
+ok("45x7 bbox", close(rc.bbox.w, 45) && close(rc.bbox.h, 7));
+ok("rect 4 verts", rc.outline.length === 4);
+ok("corner r clamped to half-min", BC.shapeRect(10, 4, 99).radius === 2);
+
+group("Shape: round");
+const ci = BC.shapeCircle(20);
+ok("circle ⌀20 -> r10", close(ci.round.rx, 10) && close(ci.round.ry, 10));
+ok("circle bbox 20x20", close(ci.bbox.w, 20, 1e-2) && close(ci.bbox.h, 20, 1e-2));
+const elp = BC.shapeEllipse(30, 15);
+ok("ellipse 30x15 -> rx15 ry7.5", close(elp.round.rx, 15) && close(elp.round.ry, 7.5));
+
+group("Shape: regular polygon");
+const hex = BC.shapeRegularPolygon(6, 10, "flats");
+ok("hex across-flats=10 -> side 5.7735", close(hex.sideLen, 5.7735, 1e-3), hex.sideLen);
+ok("hex interior angle 120", close(hex.angles[0].deg, 120, 1e-3), hex.angles[0].deg);
+ok("hex 6 verts", hex.outline.length === 6);
+const sq = BC.shapeRegularPolygon(4, 10, "side");
+ok("square side=10 interior 90", close(sq.angles[0].deg, 90, 1e-3), sq.angles[0].deg);
+ok("bad polygon note", BC.shapeRegularPolygon(2, 10, "side").note !== "");
+
+group("Shape: triangle SSS");
+const tri = BC.shapeTriangleSSS(3, 4, 5);
+ok("3-4-5 valid", tri.outline.length === 3 && tri.note === "");
+ok("3-4-5 right angle at C", close(tri.angles[2].deg, 90, 1e-3), tri.angles[2].deg);
+ok("3-4-5 angles sum 180", close(tri.angles.reduce((s, a) => s + a.deg, 0), 180, 1e-6));
+ok("degenerate 1-1-5 rejected", BC.shapeTriangleSSS(1, 1, 5).outline.length === 0);
+
+group("Shape: profile turtle");
+const prof = BC.shapeProfile("r45 u7 l15 u8 l30", (n) => n);
+ok("step profile 6 verts", prof.outline.length === 6, prof.outline.length);
+ok("step profile bbox 45x15", close(prof.bbox.w, 45) && close(prof.bbox.h, 15));
+ok("angled move a45:10", (() => { const p = BC.shapeProfile("r10 a45:14.142 d10", (n) => n); return p.outline.length >= 3 && close(p.outline[2].x, 20, 1e-2) && close(p.outline[2].y, 10, 1e-2); })());
+ok("bad token -> note", BC.shapeProfile("r10 zz5", (n) => n).note !== "");
+
+group("Shape calibration");
+ok("card 342.4px -> 4 px/mm", close(BC.ppmmFromCard(342.4), 4, 1e-6));
+ok("2560x1440 @27in -> ~4.28 px/mm", close(BC.ppmmFromResolution(2560, 1440, 27, 1), 4.283, 1e-2), BC.ppmmFromResolution(2560, 1440, 27, 1));
+ok("dpr 2 halves css ppmm", close(BC.ppmmFromResolution(2560, 1440, 27, 2), BC.ppmmFromResolution(2560, 1440, 27, 1) / 2, 1e-9));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
