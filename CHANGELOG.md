@@ -14,6 +14,7 @@ Fixes found during a full verification run in a real browser (Edge 159, extensio
 - **Convert selection / Pick from page:** the parser now scans past text that does not match a unit (for example "Part 1 of 100 nF"), ignores digits inside part numbers (`STM32F4`), and accepts spelled-out units (`12 Volts`, `10 ohms`), `k`/`M` resistor shorthand, `25° C` and the Unicode minus sign.
 - **Context menu:** menus are cleared before they are created again, so updating the extension no longer logs duplicate-id errors.
 - **Code quality:** the expression evaluator moved to `data/calc.js`, so the Node tests now cover it. Unused source-strip bookkeeping was removed.
+- **Housekeeping:** removed the stale 20 MB `release_dist.html`; use the zip on the GitHub release instead.
 - **Tests:** 239 Node tests (was 178), including static checks of the Manifest V3 and CSP rules in spec §6.
 
 ## 1.5.0
