@@ -36,33 +36,65 @@
     "°C": ["Temp", "°C"], "°F": ["Temp", "°F"], K: ["Temp", "K"],
   };
 
+  // Resistor shorthand common on schematics/BOMs (spec §4.9: k / M).
+  // Bare "K" stays Kelvin; bare "m" stays metres.
+  UNIT_MAP.k = ["Resistance", "kΩ"];
+  UNIT_MAP.M = ["Resistance", "MΩ"];
+
+  // Case-sensitive spelled forms (kohm vs Mohm differ only by case).
+  const CASED = {
+    kohm: "kΩ", kohms: "kΩ", kOhm: "kΩ", kOhms: "kΩ",
+    Mohm: "MΩ", Mohms: "MΩ", MOhm: "MΩ", MOhms: "MΩ",
+  };
+  // Spelled-out unit words, matched case-insensitively.
+  const WORDS = {
+    volt: "V", volts: "V", amp: "A", amps: "A", ampere: "A", amperes: "A",
+    watt: "W", watts: "W", hertz: "Hz", farad: "F", farads: "F",
+    henry: "H", henries: "H", henrys: "H", ohm: "Ω", ohms: "Ω",
+    kilohm: "kΩ", kilohms: "kΩ", megohm: "MΩ", megohms: "MΩ",
+    inch: "in", inches: "in", foot: "ft", feet: "ft", mils: "mil",
+    millimetre: "mm", millimetres: "mm", millimeter: "mm", millimeters: "mm",
+    centimetre: "cm", centimetres: "cm", centimeter: "cm", centimeters: "cm",
+    metre: "m", metres: "m", meter: "m", meters: "m",
+  };
+
   // Normalise the matched unit string before lookup.
   function normUnit(u) {
     return u
       .replace(/μ/g, "µ") // Greek mu -> micro sign
       .replace(/^u(?=[FAVWH])/, "µ") // uF/uA/uV/uW/uH -> µ…
-      .replace(/uF/g, "µF").replace(/uA/g, "µA").replace(/uV/g, "µV")
-      .replace(/uW/g, "µW").replace(/uH/g, "µH").replace(/um/g, "µm");
+      .replace(/^um$/, "µm");
   }
 
-  // text -> { value, unit, category } or null
+  function lookup(raw) {
+    const u = normUnit(raw);
+    if (UNIT_MAP[u]) return UNIT_MAP[u];
+    const alias = CASED[u] || WORDS[u.toLowerCase()];
+    return alias ? UNIT_MAP[alias] : null;
+  }
+
+  // number (thousands commas / decimal / exponent) + unit word. The number may
+  // not touch a letter or digit on its left (so "STM32F4" is not 32 F), and
+  // the unit must end at a word boundary (so "5 mmHg" is not 5 mm).
+  const QTY_RE = /(?<![A-Za-z0-9.])(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*([A-Za-zµμΩ°"']{1,11})(?![A-Za-z])/g;
+
+  // text -> { value, unit, category } or null. Returns the first number+unit
+  // pair that maps to a known unit, scanning past ones that don't.
   function parseQuantity(text) {
     if (text == null) return null;
-    const s = String(text).trim();
-    // number (with optional thousands commas / decimal / exponent) + unit
-    const re = /(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*([A-Za-zµμΩ°"']{1,4})/;
-    const m = s.match(re);
-    if (!m) return null;
-    const value = parseFloat(m[1].replace(/,/g, ""));
-    if (!isFinite(value)) return null;
-    let unit = normUnit(m[2]);
-
-    // direct hit
-    if (UNIT_MAP[unit]) {
-      const [category, canon] = UNIT_MAP[unit];
-      return { value, unit: canon, category };
+    const s = String(text).trim()
+      .replace(/[−–]/g, "-")          // unicode minus / en dash
+      .replace(/℃/g, "°C").replace(/℉/g, "°F")
+      .replace(/°\s+([CF])\b/g, "°$1")          // "25° C" -> "25°C"
+      .replace(/Ω/g, "Ω");                 // ohm sign -> Greek omega
+    QTY_RE.lastIndex = 0;
+    let m;
+    while ((m = QTY_RE.exec(s)) !== null) {
+      const value = parseFloat(m[1].replace(/,/g, ""));
+      if (!isFinite(value)) continue;
+      const hit = lookup(m[2]);
+      if (hit) return { value, unit: hit[1], category: hit[0] };
     }
-    // try a degree-prefixed temp (e.g. "25 C" should NOT match; "25°C" handled above)
     return null;
   }
 

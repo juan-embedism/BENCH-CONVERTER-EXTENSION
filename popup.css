@@ -253,10 +253,13 @@ main { padding: 13px; }
    Phase additions
    ============================================================ */
 
-/* cap popup body height; let long panels scroll, don't grow the popup */
-main { max-height: 520px; overflow: hidden; }
+/* cap popup body height; let long panels scroll, don't grow the popup.
+   Chrome/Edge cap action popups at 600px tall: header + search + tabs take
+   ~128px, so main must stay <= 468px or the whole popup gets scrollbars
+   (which also steal width and clip the last tab). */
+main { max-height: 468px; overflow: hidden; }
 body.detached main { max-height: none; }
-.panel.scrolly { max-height: 480px; overflow-y: auto; padding-right: 2px; }
+.panel.scrolly { max-height: 442px; overflow-y: auto; padding-right: 2px; }
 body.detached .panel.scrolly { max-height: none; }
 
 /* ---- segmented toggle (Calc/Prog, bit width) ---- */
@@ -398,8 +401,9 @@ body.detached .panel.scrolly { max-height: none; }
 .bitgrid {
   display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px;
 }
+.bitgrid.wide { grid-template-columns: repeat(16, 1fr); gap: 2px; }
 .bit {
-  aspect-ratio: 1; display: grid; place-items: center; cursor: pointer;
+  height: 22px; display: grid; place-items: center; cursor: pointer;
   border: 1px solid var(--line-soft); border-radius: 4px;
   background: var(--panel); color: var(--txt-faint);
   font-family: var(--mono); font-size: 10px; user-select: none;

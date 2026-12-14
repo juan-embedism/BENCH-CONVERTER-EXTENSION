@@ -1,10 +1,76 @@
 "use strict";
 /* ============================================================
-   Pure helpers for Prog mode + Tools tab (§4.11 / §4.13)
+   Pure helpers for Calc, Prog mode + Tools tab (§4.11 / §4.13)
    DOM-free, Node-testable. 64-bit uses BigInt.
    ============================================================ */
 (function (root) {
   const BC = (root.BC = root.BC || {});
+
+  /* ---------- expression calculator (shunting-yard, no eval) ---------- */
+  function tokenize(expr) {
+    const tokens = [];
+    const re = /\s*((?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?|[-+*/^%()])/g;
+    let m, last = 0;
+    while ((m = re.exec(expr)) !== null) {
+      if (m.index !== last) throw new Error("bad");
+      tokens.push(m[1]); last = re.lastIndex;
+    }
+    if (last < expr.trim().length) throw new Error("bad");
+    return tokens;
+  }
+  // Unary minus sits between * and ^ so -2^2 = -(2^2) = -4 (standard maths
+  // convention); as a prefix operator it never pops the stack when pushed.
+  const PREC = { "+": 2, "-": 2, "*": 3, "/": 3, "%": 3, "u-": 3.5, "^": 4 };
+  const RIGHT = { "^": true, "u-": true };
+  function evaluate(expr) {
+    const raw = tokenize(expr);
+    if (!raw.length) return NaN;
+    const tokens = [];
+    for (let i = 0; i < raw.length; i++) {
+      const t = raw[i];
+      if (t === "-") {
+        const prev = raw[i - 1];
+        if (prev === undefined || prev === "(" || "+-*/^%".includes(prev)) { tokens.push("u-"); continue; }
+      }
+      tokens.push(t);
+    }
+    const out = [], ops = [];
+    const isNum = (t) => /^[0-9.]/.test(t) || /e/i.test(t);
+    for (const t of tokens) {
+      if (isNum(t)) out.push(parseFloat(t));
+      else if (t === "(" || t === "u-") ops.push(t);
+      else if (t === ")") {
+        while (ops.length && ops[ops.length - 1] !== "(") out.push(ops.pop());
+        if (!ops.length) throw new Error("paren");
+        ops.pop();
+      } else {
+        while (ops.length && ops[ops.length - 1] !== "(" &&
+          (PREC[ops[ops.length - 1]] > PREC[t] || (PREC[ops[ops.length - 1]] === PREC[t] && !RIGHT[t])))
+          out.push(ops.pop());
+        ops.push(t);
+      }
+    }
+    while (ops.length) { const o = ops.pop(); if (o === "(") throw new Error("paren"); out.push(o); }
+    const st = [];
+    for (const tok of out) {
+      if (typeof tok === "number") st.push(tok);
+      else if (tok === "u-") st.push(-st.pop());
+      else {
+        const b = st.pop(), a = st.pop();
+        if (a === undefined || b === undefined) throw new Error("operand");
+        switch (tok) {
+          case "+": st.push(a + b); break;
+          case "-": st.push(a - b); break;
+          case "*": st.push(a * b); break;
+          case "/": st.push(a / b); break;
+          case "%": st.push(a % b); break;
+          case "^": st.push(Math.pow(a, b)); break;
+        }
+      }
+    }
+    if (st.length !== 1) throw new Error("malformed");
+    return st[0];
+  }
 
   /* ---------- programmer's converter ---------- */
   const WIDTH_MASK = (bits) => (1n << BigInt(bits)) - 1n;
@@ -195,6 +261,7 @@
   }
 
   Object.assign(BC, {
+    tokenize, evaluate,
     parseInBase, formatInBase, maskWidth, toSigned, bitwise, WIDTH_MASK,
     ohmsLaw, ledResistor, voltageDivider, rcCutoff, rcTau, lcResonance,
     reactanceC, reactanceL, traceWidth, microstrip, stripline, dbmToW, wToDbm,

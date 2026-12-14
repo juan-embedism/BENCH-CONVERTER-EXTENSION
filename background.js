@@ -9,16 +9,20 @@ importScripts("data/eseries.js", "data/units.js", "data/parse.js");
 const MENU_ID = "bench-convert-selection";
 const SEND_ID = "bench-send-to-converter";
 
+// onInstalled also fires on update/reload, when the menus may still exist:
+// clear first so create() never hits a duplicate-id error.
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: MENU_ID,
-    title: "Bench Converter: convert selection",
-    contexts: ["selection"],
-  });
-  chrome.contextMenus.create({
-    id: SEND_ID,
-    title: "Send selection to Bench Converter",
-    contexts: ["selection"],
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: MENU_ID,
+      title: "Bench Converter: convert selection",
+      contexts: ["selection"],
+    });
+    chrome.contextMenus.create({
+      id: SEND_ID,
+      title: "Send selection to Bench Converter",
+      contexts: ["selection"],
+    });
   });
 });
 
@@ -37,23 +41,13 @@ chrome.runtime.onMessage.addListener((msg) => {
 });
 
 // Build a small list of useful conversions for a parsed quantity.
+const CATS = self.BC.buildCategories(); // static: build once per worker start
 function buildConversions(parsed) {
-  const cats = self.BC.buildCategories();
-  const cat = cats[parsed.category];
-  if (!cat) return null;
-  const rows = [];
-  if (cat.nonLinear) {
-    for (const [u] of cat.units) {
-      if (u === parsed.unit) continue;
-      rows.push({ unit: u, value: self.BC.convertValue(cat, parsed.value, parsed.unit, u) });
-    }
-  } else {
-    for (const [u] of cat.units) {
-      if (u === parsed.unit) continue;
-      rows.push({ unit: u, value: self.BC.convertValue(cat, parsed.value, parsed.unit, u) });
-    }
-  }
-  return rows;
+  const cat = CATS[parsed.category];
+  if (!cat || !cat.units) return null;
+  return cat.units
+    .filter(([u]) => u !== parsed.unit)
+    .map(([u]) => ({ unit: u, value: self.BC.convertValue(cat, parsed.value, parsed.unit, u) }));
 }
 
 // Number formatting mirrors popup.js fmt() so the card matches the popup.

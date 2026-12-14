@@ -123,7 +123,6 @@ const SNAP_CATS = ["Resistance", "Capacitance", "Inductance"];
 
 /* ---------- shared distributor Source strip (§4.6) ---------- */
 let lastPkg = "0402";
-const sourceRefreshers = [];
 function buildSource(container, getSpec, showPkg, thtOk) {
   container.innerHTML = "";
   const head = el("div", "src-head");
@@ -184,7 +183,6 @@ function buildSource(container, getSpec, showPkg, thtOk) {
   }
   container.append(head, btns);
   refresh();
-  sourceRefreshers.push(refresh);
   return refresh;
 }
 
@@ -484,21 +482,25 @@ async function fetchCrypto() {
     if (!Object.keys(prices).length) throw new Error("empty");
     return { time: Date.now(), prices };
   } catch (_) {
-    // fallback: Coinbase per coin
+    // fallback: Coinbase per coin, fetched in parallel
     const prices = {};
-    for (const s of CRYPTO_SYMS) {
+    await Promise.all(CRYPTO_SYMS.map(async (s) => {
       try {
         const res = await fetch(`https://api.coinbase.com/v2/exchange-rates?currency=${s}`);
-        if (!res.ok) continue;
+        if (!res.ok) return;
         const data = await res.json();
         const usd = data && data.data && data.data.rates && parseFloat(data.data.rates.USD);
         if (usd) prices[s] = usd;
       } catch (_) {}
-    }
+    }));
     if (!Object.keys(prices).length) throw new Error("crypto unavailable");
-    return { time: Date.now(), prices };
+    return { time: Date.now(), prices, source: "Coinbase" };
   }
 }
+
+// ECB publishes once per working day; refetch a cached table after 6 h.
+const FIAT_TTL = 6 * 3600 * 1000, CRYPTO_TTL = 60 * 1000;
+let fiatStale = false, cryptoStale = false;
 
 async function ensureRates() {
   // fiat table (always needed for the USD pivot)
@@ -506,21 +508,24 @@ async function ensureRates() {
     const cached = await storeGet("rates:USD", null);
     if (cached) { fiatRates = cached; }
   }
-  if (!fiatRates && !fetchingFiat) {
+  const fiatFresh = fiatRates && fiatRates.fetched && Date.now() - fiatRates.fetched < FIAT_TTL;
+  // paint straight away from cache when we can; the refresh below repaints
+  if (fiatRates && !isCrypto(curFromCcy.value) && !isCrypto(curToCcy.value)) convertCurrency();
+  if (!fiatFresh && !fetchingFiat) {
     fetchingFiat = true;
     if (!fiatRates) curStampEl.textContent = "fetching…";
-    try { fiatRates = await fetchFiat(); storeSet("rates:USD", fiatRates); }
-    catch (_) {} finally { fetchingFiat = false; }
+    try { fiatRates = { ...(await fetchFiat()), fetched: Date.now() }; storeSet("rates:USD", fiatRates); fiatStale = false; }
+    catch (_) { fiatStale = !!fiatRates; } finally { fetchingFiat = false; }
   }
   // crypto only if a side is crypto
   const needCrypto = isCrypto(curFromCcy.value) || isCrypto(curToCcy.value);
   if (needCrypto) {
-    const fresh = cryptoData && Date.now() - cryptoData.time < 60000;
     if (!cryptoData) { const c = await storeGet("crypto:prices", null); if (c) cryptoData = c; }
+    const fresh = cryptoData && Date.now() - cryptoData.time < CRYPTO_TTL;
     if (!fresh && !fetchingCrypto) {
       fetchingCrypto = true;
-      try { cryptoData = await fetchCrypto(); storeSet("crypto:prices", cryptoData); }
-      catch (_) {} finally { fetchingCrypto = false; }
+      try { cryptoData = await fetchCrypto(); storeSet("crypto:prices", cryptoData); cryptoStale = false; }
+      catch (_) { cryptoStale = !!cryptoData; } finally { fetchingCrypto = false; }
     }
   }
   convertCurrency();
@@ -553,9 +558,10 @@ function convertCurrency() {
   curRateEl.innerHTML = `1 ${from} = <b>${cryptoSide ? fmt(out1) : fmtMoney(out1, 6)}</b> ${to}`;
   if (cryptoSide && cryptoData) {
     const t = new Date(cryptoData.time).toLocaleTimeString();
-    curStampEl.textContent = `CoinGecko · live · ${t}`;
+    const src = cryptoData.source || "CoinGecko";
+    curStampEl.textContent = cryptoStale ? `${src} · offline · cached ${t}` : `${src} · live · ${t}`;
   } else if (fiatRates) {
-    curStampEl.textContent = "ECB · " + fiatRates.date;
+    curStampEl.textContent = "ECB · " + fiatRates.date + (fiatStale ? " · offline (cached)" : "");
   }
 }
 
@@ -573,68 +579,8 @@ $("curSwap").addEventListener("click", () => {
 /* ============================================================
    3. CALC — expression evaluator (no eval) + Prog mode
    ============================================================ */
-function tokenize(expr) {
-  const tokens = [];
-  const re = /\s*([0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?|[-+*/^%()])/g;
-  let m, last = 0;
-  while ((m = re.exec(expr)) !== null) {
-    if (m.index !== last) throw new Error("bad");
-    tokens.push(m[1]); last = re.lastIndex;
-  }
-  if (last < expr.trim().length) throw new Error("bad");
-  return tokens;
-}
-const PREC = { "+": 2, "-": 2, "*": 3, "/": 3, "%": 3, "^": 4, "u-": 5 };
-const RIGHT = { "^": true, "u-": true };
-function evaluate(expr) {
-  const raw = tokenize(expr);
-  if (!raw.length) return NaN;
-  const tokens = [];
-  for (let i = 0; i < raw.length; i++) {
-    const t = raw[i];
-    if (t === "-") {
-      const prev = raw[i - 1];
-      if (prev === undefined || prev === "(" || "+-*/^%".includes(prev)) { tokens.push("u-"); continue; }
-    }
-    tokens.push(t);
-  }
-  const out = [], ops = [];
-  const isNum = (t) => /^[0-9.]/.test(t) || /e/i.test(t);
-  for (const t of tokens) {
-    if (isNum(t)) out.push(parseFloat(t));
-    else if (t === "(") ops.push(t);
-    else if (t === ")") {
-      while (ops.length && ops[ops.length - 1] !== "(") out.push(ops.pop());
-      if (!ops.length) throw new Error("paren");
-      ops.pop();
-    } else {
-      while (ops.length && ops[ops.length - 1] !== "(" &&
-        (PREC[ops[ops.length - 1]] > PREC[t] || (PREC[ops[ops.length - 1]] === PREC[t] && !RIGHT[t])))
-        out.push(ops.pop());
-      ops.push(t);
-    }
-  }
-  while (ops.length) { const o = ops.pop(); if (o === "(") throw new Error("paren"); out.push(o); }
-  const st = [];
-  for (const tok of out) {
-    if (typeof tok === "number") st.push(tok);
-    else if (tok === "u-") st.push(-st.pop());
-    else {
-      const b = st.pop(), a = st.pop();
-      if (a === undefined || b === undefined) throw new Error("operand");
-      switch (tok) {
-        case "+": st.push(a + b); break;
-        case "-": st.push(a - b); break;
-        case "*": st.push(a * b); break;
-        case "/": st.push(a / b); break;
-        case "%": st.push(a % b); break;
-        case "^": st.push(Math.pow(a, b)); break;
-      }
-    }
-  }
-  if (st.length !== 1) throw new Error("malformed");
-  return st[0];
-}
+// expression evaluator (no eval; CSP-safe) lives in data/calc.js
+const evaluate = BC.evaluate;
 
 const calcExpr = $("calcExpr"), calcResult = $("calcResult");
 function runCalc() {
@@ -719,6 +665,7 @@ function progSet(raw, skip) {
 function renderBitGrid() {
   const grid = $("bitGrid"); grid.innerHTML = "";
   const bits = progWidth;
+  grid.classList.toggle("wide", bits >= 32); // 16 per row keeps 64 bits compact
   for (let i = bits - 1; i >= 0; i--) {
     const on = (progVal >> BigInt(i)) & 1n;
     const cell = el("div", "bit" + (on ? " on" : "") + (i % 4 === 0 && i !== 0 ? " sep" : ""));

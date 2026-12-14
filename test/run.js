@@ -181,6 +181,35 @@ ok("'10kΩ'", (() => { const p = BC.parseQuantity("10kΩ"); return p && p.value 
 ok("'3.3 V'", (() => { const p = BC.parseQuantity("3.3 V"); return p && close(p.value, 3.3) && p.unit === "V"; })());
 ok("'25°C'", (() => { const p = BC.parseQuantity("25°C"); return p && p.value === 25 && p.unit === "°C"; })());
 ok("no match -> null", BC.parseQuantity("hello world") === null);
+const pq = (s) => BC.parseQuantity(s);
+const is = (p, v, u) => !!p && close(p.value, v) && p.unit === u;
+ok("skips unknown first pair: 'Part 1 of 100 nF'", is(pq("Part 1 of 100 nF"), 100, "nF"), JSON.stringify(pq("Part 1 of 100 nF")));
+ok("part number not a value: 'STM32F4 at 3.3V'", is(pq("STM32F4 at 3.3V"), 3.3, "V"), JSON.stringify(pq("STM32F4 at 3.3V")));
+ok("'12 Volts'", is(pq("12 Volts"), 12, "V"));
+ok("'10 ohms'", is(pq("10 ohms"), 10, "Ω"));
+ok("'4.7k' -> kΩ", is(pq("R1 4.7k 1%"), 4.7, "kΩ"), JSON.stringify(pq("R1 4.7k 1%")));
+ok("'2.2 Mohm' -> MΩ", is(pq("2.2 Mohm"), 2.2, "MΩ"));
+ok("'5 mmHg' is not mm", pq("5 mmHg") === null, JSON.stringify(pq("5 mmHg")));
+ok("unicode minus '−40 °C'", is(pq("−40 °C"), -40, "°C"), JSON.stringify(pq("−40 °C")));
+ok("'25° C'", is(pq("25° C"), 25, "°C"));
+ok("'1,000 µF'", is(pq("1,000 µF"), 1000, "µF"));
+ok("'300 K' stays Kelvin", is(pq("300 K"), 300, "K"));
+
+/* ---------- Calc expression evaluator ---------- */
+group("Calc evaluator");
+const ev = (s) => BC.evaluate(s);
+ok("2*(3.3/0.15) = 44", close(ev("2*(3.3/0.15)"), 44));
+ok("-2^2 = -4", ev("-2^2") === -4, ev("-2^2"));
+ok("2^-1 = 0.5", ev("2^-1") === 0.5, ev("2^-1"));
+ok("2^3^2 = 512 (right assoc)", ev("2^3^2") === 512, ev("2^3^2"));
+ok("-3*2 = -6", ev("-3*2") === -6, ev("-3*2"));
+ok("2*-3 = -6", ev("2*-3") === -6, ev("2*-3"));
+ok("--2 = 2", ev("--2") === 2, ev("--2"));
+ok("1e3/4 = 250", ev("1e3/4") === 250);
+ok("trailing dot '1.+1' = 2", ev("1.+1") === 2);
+ok("10%3 = 1", ev("10%3") === 1);
+ok("bad input throws", (() => { try { ev("2+abc"); return false; } catch (_) { return true; } })());
+ok("unbalanced paren throws", (() => { try { ev("(1+2"); return false; } catch (_) { return true; } })());
 
 /* ---------- new helpers ---------- */
 group("Data size");
@@ -255,6 +284,32 @@ group("Shape calibration");
 ok("card 342.4px -> 4 px/mm", close(BC.ppmmFromCard(342.4), 4, 1e-6));
 ok("2560x1440 @27in -> ~4.28 px/mm", close(BC.ppmmFromResolution(2560, 1440, 27, 1), 4.283, 1e-2), BC.ppmmFromResolution(2560, 1440, 27, 1));
 ok("dpr 2 halves css ppmm", close(BC.ppmmFromResolution(2560, 1440, 27, 2), BC.ppmmFromResolution(2560, 1440, 27, 1) / 2, 1e-9));
+
+/* ---------- static checks: spec §6 hard constraints ---------- */
+group("Static checks (§6)");
+{
+  const fs = require("fs"), path = require("path");
+  const root = path.join(__dirname, "..");
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const manifest = JSON.parse(read("manifest.json"));
+  const html = read("popup.html");
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  const code = ["background.js", ...scripts];
+  ok("manifest is MV3", manifest.manifest_version === 3);
+  ok("no 'tabs' permission", !manifest.permissions.includes("tabs"));
+  ok("no broad required host access", !(manifest.host_permissions || []).some((h) => /<all_urls>|^\*:\/\//.test(h)));
+  for (const f of [...code, manifest.action.default_popup, ...Object.values(manifest.icons)])
+    ok(`file exists: ${f}`, fs.existsSync(path.join(root, f)));
+  for (const f of code) {
+    const src = read(f);
+    ok(`${f}: no eval/new Function`, !/\beval\s*\(|new\s+Function\s*\(/.test(src));
+    ok(`${f}: no localStorage/sessionStorage`, !/\b(localStorage|sessionStorage)\b/.test(src));
+  }
+  ok("popup.html: no inline scripts", !/<script(?![^>]*\bsrc=)[^>]*>/.test(html));
+  ok("popup.html: no inline handlers", !/\son[a-z]+\s*=/.test(html));
+  ok("popup.js loads last", scripts[scripts.length - 1] === "popup.js");
+  ok("eseries.js before codes.js", scripts.indexOf("data/eseries.js") < scripts.indexOf("data/codes.js"));
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
