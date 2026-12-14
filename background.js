@@ -50,17 +50,8 @@ function buildConversions(parsed) {
     .map(([u]) => ({ unit: u, value: self.BC.convertValue(cat, parsed.value, parsed.unit, u) }));
 }
 
-// Number formatting mirrors popup.js fmt() so the card matches the popup.
-function fmt(n) {
-  if (!isFinite(n)) return "—";
-  if (n === 0) return "0";
-  const abs = Math.abs(n);
-  let s;
-  if (abs < 1e-4 || abs >= 1e9) s = n.toExponential(6);
-  else { s = parseFloat(n.toPrecision(10)).toString(); if (s.includes(".") && s.split(".")[1].length > 6) s = n.toFixed(6); }
-  if (s.includes(".")) s = s.replace(/\.?0+$/, "");
-  return s;
-}
+// Same formatter as the popup (data/units.js), so the card matches it.
+const fmt = self.BC.fmt;
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const parsed = self.BC.parseQuantity(info.selectionText || "");

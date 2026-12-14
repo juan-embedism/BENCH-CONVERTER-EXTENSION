@@ -30,16 +30,33 @@ function openDetached(tab, size) {
 }
 $("detach").addEventListener("click", () => openDetached());
 
-/* ---------- Octopart quick search ---------- */
+/* ---------- part quick search (Octopart / LCSC) ---------- */
 function openUrl(url) {
   if (chrome?.tabs?.create) chrome.tabs.create({ url });
   else window.open(url, "_blank", "noopener");
 }
-$("octoForm").addEventListener("submit", (e) => {
-  e.preventDefault();
+// Empty query opens the site's home page. Enter uses the last source clicked.
+const PART_SEARCH = {
+  octopart: { home: "https://octopart.com", search: (q) => BC.distributorUrl("octopart", q) },
+  lcsc: { home: "https://www.lcsc.com", search: (q) => BC.distributorUrl("lcsc", q) },
+};
+let searchSrc = "octopart";
+const srcBtns = document.querySelectorAll(".octo-src");
+function setSearchSrc(src) {
+  searchSrc = PART_SEARCH[src] ? src : "octopart";
+  srcBtns.forEach((b) => b.classList.toggle("is-default", b.dataset.src === searchSrc));
+}
+function partSearch(src) {
   const q = $("octoInput").value.trim();
-  openUrl(q ? `https://octopart.com/search?q=${encodeURIComponent(q)}` : "https://octopart.com");
-});
+  const s = PART_SEARCH[src];
+  openUrl(q ? s.search(q) : s.home);
+}
+srcBtns.forEach((b) => b.addEventListener("click", () => {
+  setSearchSrc(b.dataset.src); storeSet("searchSrc", searchSrc); partSearch(searchSrc);
+}));
+$("octoForm").addEventListener("submit", (e) => { e.preventDefault(); partSearch(searchSrc); });
+setSearchSrc(searchSrc);
+storeGet("searchSrc", "octopart").then(setSearchSrc);
 
 /* ---------- tabs ---------- */
 const tabs = document.querySelectorAll(".tab");
@@ -67,20 +84,7 @@ tabs.forEach((t) => t.addEventListener("click", () => {
 }));
 
 /* ---------- number formatting ---------- */
-function fmt(n) {
-  if (typeof n === "bigint") return n.toString();
-  if (!isFinite(n)) return "—";
-  if (n === 0) return "0";
-  const abs = Math.abs(n);
-  let s;
-  if (abs < 1e-4 || abs >= 1e9) s = n.toExponential(6);
-  else {
-    s = parseFloat(n.toPrecision(10)).toString();
-    if (s.includes(".") && s.split(".")[1].length > 6) s = n.toFixed(6);
-  }
-  if (s.includes(".")) s = s.replace(/\.?0+$/, "");
-  return s;
-}
+const fmt = BC.fmt; // shared with the right-click card (data/units.js)
 function fmtMoney(n, dp) {
   if (!isFinite(n)) return "—";
   return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: dp == null ? 2 : dp });
@@ -98,10 +102,13 @@ async function copyReadout(eln, text) {
 }
 
 /* ---------- E-series snap label + keywords ---------- */
-function snapLabel(val, series) {
+// "· E24 value" or "≈ 4.75k (E96, +1.06%)". `f` formats the value.
+function snapLabel(val, series, f) {
   const r = BC.snap(val, series);
   if (!r) return "";
-  return `≈ ${fmt(r.value)} (${series}, ${r.errPct >= 0 ? "+" : ""}${r.errPct.toFixed(2)}%)`;
+  const v = (f || fmt)(r.value);
+  if (Math.abs(r.errPct) < 0.005) return `· ${series} value`; // exact (allow float noise)
+  return `≈ ${v} (${series}, ${r.errPct >= 0 ? "+" : ""}${r.errPct.toFixed(2)}%)`;
 }
 function ohmsKeyword(ohms) {
   if (ohms >= 1e6) return fmt(ohms / 1e6) + "M";
@@ -273,7 +280,7 @@ function buildSnap(resultVal) {
   convSnap.innerHTML = "";
   if (!SNAP_CATS.includes(curCat)) return;
   if (!(resultVal > 0)) return;
-  const lab = el("span"); lab.textContent = snapLabel(resultVal, convSeries) + " " + convToUnit.value;
+  const lab = el("span"); lab.textContent = snapLabel(resultVal, convSeries, (x) => fmt(x) + " " + convToUnit.value);
   const sel = el("select", "snap-sel");
   ["E24", "E96"].forEach((s) => { const o = el("option"); o.value = s; o.textContent = s; sel.appendChild(o); });
   sel.value = convSeries;
@@ -777,7 +784,7 @@ function buildCodes() {
     if (!bands) { resReadout.textContent = "—"; return; }
     sel1.value = bands[0]; sel2.value = bands[1]; selM.value = bands[2]; selT.value = bands[3];
     drawBands(bands);
-    resReadout.textContent = `${ohmsKeyword(resOhms)}Ω ±5%   ${snapLabel(resOhms, "E24")}`;
+    resReadout.textContent = `${ohmsKeyword(resOhms)}Ω ±5%   ${snapLabel(resOhms, "E24", ohmsKeyword)}`;
     if (resSourceRefresh) resSourceRefresh();
   }
   function renderResFromBands() {
@@ -787,7 +794,7 @@ function buildCodes() {
     resOhms = d.ohms;
     drawBands(bands);
     const tol = d.tolPct != null ? ` ±${d.tolPct}%` : "";
-    resReadout.textContent = `${ohmsKeyword(d.ohms)}Ω${tol}   ${snapLabel(d.ohms, "E24")}`;
+    resReadout.textContent = `${ohmsKeyword(d.ohms)}Ω${tol}   ${snapLabel(d.ohms, "E24", ohmsKeyword)}`;
     // reflect into the value input
     resInput.value = fmt(resUnit.value === "Ω" ? d.ohms : resUnit.value === "kΩ" ? d.ohms / 1e3 : d.ohms / 1e6);
     if (resSourceRefresh) resSourceRefresh();
@@ -809,7 +816,7 @@ function buildCodes() {
     if (!d) { smdReadout.textContent = "invalid"; smdOhms = null; return; }
     smdOhms = d.ohms;
     const series = d.system === "EIA-96" ? "E96" : "E24";
-    smdReadout.textContent = `${ohmsKeyword(d.ohms)}Ω · ${d.system}   ${snapLabel(d.ohms, series)}`;
+    smdReadout.textContent = `${ohmsKeyword(d.ohms)}Ω · ${d.system}   ${snapLabel(d.ohms, series, ohmsKeyword)}`;
     if (smdSourceRefresh) smdSourceRefresh();
   }
   smdInput.addEventListener("input", renderSmd);
@@ -868,7 +875,7 @@ function buildTools() {
     const recompute = () => {
       const r = BC.ledResistor(num(Vs.value), num(Vf.value), num(If.value) / 1000, "E24");
       if (!isFinite(r.R)) { o.textContent = "—"; return; }
-      o.textContent = `R ≈ ${ohmsKeyword(r.R)} Ω (E24, snapped up)\nideal ${fmt(r.Rideal)} Ω\nP ≥ ${fmt(r.Pres * 1000)} mW → use ≥ ${fmt(Math.ceil(r.Pres / 0.125) * 0.125)} W`;
+      o.textContent = `R ≈ ${ohmsKeyword(r.R)} Ω (E24, snapped up)\nideal ${fmt(r.Rideal)} Ω\nP ≥ ${fmt(+(r.Pres * 1000).toPrecision(3))} mW → use ≥ ${fmt(Math.ceil(r.Pres / 0.125) * 0.125)} W`;
     };
     [Vs, Vf, If].forEach((x) => x.addEventListener("input", recompute));
     recompute();
@@ -1020,7 +1027,7 @@ function buildTools() {
       if (!list.length) { o.textContent = "—"; return; }
       if (comp.value === "R") {
         const par = BC.combineParallel(list), ser = BC.combineSeries(list);
-        o.textContent = `${list.length} resistors\nparallel = ${ohmsKeyword(par)} Ω  ${snapLabel(par, "E24")}\nseries   = ${ohmsKeyword(ser)} Ω  ${snapLabel(ser, "E24")}`;
+        o.textContent = `${list.length} resistors\nparallel = ${ohmsKeyword(par)} Ω  ${snapLabel(par, "E24", ohmsKeyword)}\nseries   = ${ohmsKeyword(ser)} Ω  ${snapLabel(ser, "E24", ohmsKeyword)}`;
       } else {
         // capacitors: parallel adds, series is the reciprocal sum
         const par = BC.combineSeries(list), ser = BC.combineParallel(list);

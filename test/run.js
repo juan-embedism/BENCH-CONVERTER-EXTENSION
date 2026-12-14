@@ -195,6 +195,13 @@ ok("'25° C'", is(pq("25° C"), 25, "°C"));
 ok("'1,000 µF'", is(pq("1,000 µF"), 1000, "µF"));
 ok("'300 K' stays Kelvin", is(pq("300 K"), 300, "K"));
 
+/* ---------- shared number formatter ---------- */
+group("fmt");
+for (const [v, want] of [[1e10, "1e+10"], [1.5e10, "1.5e+10"], [2.4e9, "2.4e+9"], [1e-7, "1e-7"],
+  [1e-10, "1e-10"], [2.753146e-5, "2.753146e-5"], [0.1, "0.1"], [100000, "100000"], [25.4, "25.4"],
+  [999.9999999999999, "1000"], [0, "0"], [-3.5, "-3.5"], [NaN, "—"], [255n, "255"]])
+  ok(`fmt(${String(v)}) = ${want}`, BC.fmt(v) === want, BC.fmt(v));
+
 /* ---------- Calc expression evaluator ---------- */
 group("Calc evaluator");
 const ev = (s) => BC.evaluate(s);

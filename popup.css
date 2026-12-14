@@ -57,18 +57,25 @@ body.detached { width: 100%; min-height: 100vh; }
 }
 .brand-name-dim { color: var(--txt-faint); margin-left: 2px; }
 
-/* ---- Octopart quick-search row ---- */
+/* ---- part quick-search row (Octopart / LCSC) ---- */
 .octo-bar {
   display: flex; align-items: center; gap: 6px;
   padding: 7px 13px;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
-.octo-tag {
-  font-family: var(--mono); font-size: 9.5px; font-weight: 600;
-  letter-spacing: .6px; text-transform: uppercase; color: var(--txt-faint);
-  flex: none;
+.octo-icon { flex: none; color: var(--txt-faint); }
+.octo-src {
+  flex: none; height: 28px; padding: 0 9px;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--teal);
+  font-family: var(--mono); font-size: 10.5px; cursor: pointer;
+  transition: all .12s ease;
 }
+.octo-src:hover { border-color: var(--teal); background: var(--panel-2); }
+.octo-src:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+/* the source that Enter uses (last one clicked) */
+.octo-src.is-default { border-color: var(--teal); }
 .octo-input {
   flex: 1; min-width: 0;
   padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;

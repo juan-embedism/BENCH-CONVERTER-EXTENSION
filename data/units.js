@@ -158,8 +158,23 @@
     return (value * fu[2]) / tu[2];
   }
 
+  // Shared number formatting (popup + right-click card): ~10 significant
+  // figures, trailing zeros trimmed, exponent form outside 1e-4 .. 1e9.
+  // Zeros are trimmed from the mantissa only, never from the exponent.
+  function fmt(n) {
+    if (typeof n === "bigint") return n.toString();
+    if (!isFinite(n)) return "—";
+    if (n === 0) return "0";
+    const abs = Math.abs(n);
+    if (abs < 1e-4 || abs >= 1e9) return n.toExponential(6).replace(/\.?0+e/, "e");
+    let s = parseFloat(n.toPrecision(10)).toString();
+    if (s.includes(".") && s.split(".")[1].length > 6) s = n.toFixed(6);
+    if (s.includes(".")) s = s.replace(/\.?0+$/, "");
+    return s;
+  }
+
   Object.assign(BC, {
-    SI, METRIC, EXPLICIT, metricUnits, buildCategories, convertValue,
+    fmt, SI, METRIC, EXPLICIT, metricUnits, buildCategories, convertValue,
     awgDia, awgArea, areaToAwg, awgInfo, awgLabel, AMPACITY, AMPACITY_SOURCE,
   });
 })(typeof self !== "undefined" ? self : globalThis);

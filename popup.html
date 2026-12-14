@@ -17,15 +17,11 @@
     </button>
   </header>
 
-  <form id="octoForm" class="octo-bar" autocomplete="off">
-    <span class="octo-tag">Octopart</span>
-    <input id="octoInput" class="octo-input" type="search" placeholder="search a part…" spellcheck="false" />
-    <button type="submit" id="octoGo" class="icon-btn" title="Search Octopart" aria-label="Search Octopart">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-    </button>
-    <a id="octoHome" class="icon-btn" href="https://octopart.com" target="_blank" rel="noopener" title="Open Octopart" aria-label="Open Octopart">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6"/><path d="M20 4l-8 8"/></svg>
-    </a>
+  <form id="octoForm" class="octo-bar" autocomplete="off" role="search">
+    <svg class="octo-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <input id="octoInput" class="octo-input" type="search" placeholder="part number or keyword…" spellcheck="false" aria-label="Part search" />
+    <button type="button" class="octo-src" data-src="octopart" title="Search Octopart (empty: open Octopart)">Octopart</button>
+    <button type="button" class="octo-src" data-src="lcsc" title="Search LCSC (empty: open LCSC)">LCSC</button>
   </form>
 
   <nav class="tabs" role="tablist">

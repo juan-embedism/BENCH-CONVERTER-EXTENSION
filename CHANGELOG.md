@@ -2,6 +2,15 @@
 
 Version numbers match `version` in `manifest.json`.
 
+## 1.6.0 (2026-12-14)
+
+- **New: LCSC search in the top bar.** The search bar now has **Octopart** and **LCSC** buttons. Enter searches the site used last (remembered). With the box empty, a button opens the site's home page.
+- **Fix: large and small numbers.** Results of 10⁹ or more, or 10⁻⁹ or less, lost their exponent: 10 GHz in Hz showed `1.000000e+1` instead of `1e+10`. The formatter is now one shared, tested function for the popup and the right-click card, and exponent results drop their trailing zeros (`1e-7`, not `1.000000e-7`).
+- **Fix: E-series label.** Exact standard values showed `-0.00%`. They now show "· E24 value". Resistor labels use k/M notation (`4.7k`, not `4700`).
+- **Fix: LED resistor** power is shown to 3 significant figures.
+- **README** rewritten with screenshots of every feature (`docs/images`).
+- **Tests:** 253 Node tests; 69 in-browser checks, including the search bar.
+
 ## 1.5.1 (2026-12-14)
 
 Fixes found during a full verification run in a real browser (Edge 159, extension loaded unpacked).
